@@ -1,0 +1,222 @@
+
+<h2 class="sr-only">海外経費精算アプリ — 経費の入力と通貨換算ができます</h2>
+
+<style>
+:root {
+  --accent: #1D9E75;
+  --accent-light: #E1F5EE;
+  --accent-dark: #0F6E56;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.app { padding: 1.5rem 0; }
+.header { margin-bottom: 1.5rem; }
+.header h1 { font-size: 18px; font-weight: 500; color: var(--color-text-primary); }
+.header p { font-size: 13px; color: var(--color-text-secondary); margin-top: 4px; }
+
+.card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.form-group label { display: block; font-size: 12px; color: var(--color-text-secondary); margin-bottom: 6px; }
+.form-group input, .form-group select { width: 100%; }
+
+.currency-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: end; }
+.swap-btn { height: 36px; width: 36px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--color-text-secondary); font-size: 16px; }
+.swap-btn:hover { background: var(--color-background-tertiary); }
+
+.converted { background: var(--accent-light); border: 0.5px solid #9FE1CB; border-radius: var(--border-radius-md); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+.converted .label { font-size: 13px; color: #085041; }
+.converted .amount { font-size: 20px; font-weight: 500; color: #085041; }
+.converted .rate { font-size: 11px; color: #0F6E56; margin-top: 2px; text-align: right; }
+
+.add-btn { width: 100%; padding: 10px; background: var(--accent); color: white; border: none; border-radius: var(--border-radius-md); font-size: 14px; font-weight: 500; cursor: pointer; margin-top: 4px; }
+.add-btn:hover { background: var(--accent-dark); }
+
+.summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1rem; }
+.metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px; text-align: center; }
+.metric .num { font-size: 20px; font-weight: 500; color: var(--color-text-primary); }
+.metric .lbl { font-size: 11px; color: var(--color-text-secondary); margin-top: 3px; }
+
+.expense-list { display: flex; flex-direction: column; gap: 8px; }
+.expense-item { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); }
+.expense-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+.expense-info .name { font-size: 14px; font-weight: 500; color: var(--color-text-primary); }
+.expense-info .meta { font-size: 12px; color: var(--color-text-secondary); margin-top: 2px; }
+.expense-amounts { text-align: right; }
+.expense-amounts .orig { font-size: 14px; font-weight: 500; color: var(--color-text-primary); }
+.expense-amounts .conv { font-size: 12px; color: var(--color-text-secondary); margin-top: 1px; }
+.del-btn { cursor: pointer; opacity: 0.4; border: none; background: none; font-size: 14px; padding: 4px; color: var(--color-text-primary); }
+.del-btn:hover { opacity: 0.8; }
+
+.cat-badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 500; }
+.cat-transport { background: #E6F1FB; color: #185FA5; }
+.cat-food { background: #FAECE7; color: #993C1D; }
+.cat-hotel { background: #EEEDFE; color: #3C3489; }
+.cat-other { background: #F1EFE8; color: #5F5E5A; }
+
+.empty { text-align: center; padding: 2rem; color: var(--color-text-secondary); font-size: 14px; }
+.section-title { font-size: 14px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 12px; }
+</style>
+
+<div class="app">
+  <div class="header">
+    <h1><i class="ti ti-plane" aria-hidden="true" style="margin-right:8px; color: var(--accent);"></i>海外経費精算</h1>
+    <p>外貨で支払った経費を円換算で記録できます</p>
+  </div>
+
+  <div class="card">
+    <p class="section-title"><i class="ti ti-plus" aria-hidden="true" style="margin-right:6px;"></i>経費を追加</p>
+    <div class="form-grid" style="margin-bottom:12px;">
+      <div class="form-group">
+        <label>内容</label>
+        <input type="text" id="desc" placeholder="例：タクシー代">
+      </div>
+      <div class="form-group">
+        <label>カテゴリ</label>
+        <select id="cat">
+          <option value="transport">交通</option>
+          <option value="food">食事</option>
+          <option value="hotel">宿泊</option>
+          <option value="other">その他</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>日付</label>
+        <input type="date" id="date">
+      </div>
+    </div>
+
+    <div class="currency-row">
+      <div class="form-group">
+        <label>金額</label>
+        <input type="number" id="amount" placeholder="0" min="0" step="0.01">
+      </div>
+      <button class="swap-btn" id="swapBtn" title="通貨を入れ替え">⇄</button>
+      <div class="form-group">
+        <label id="fromLabel">通貨</label>
+        <select id="currency">
+          <option value="USD">🇺🇸 USD ドル</option>
+          <option value="EUR">🇪🇺 EUR ユーロ</option>
+          <option value="GBP">🇬🇧 GBP ポンド</option>
+          <option value="CNY">🇨🇳 CNY 人民元</option>
+          <option value="KRW">🇰🇷 KRW ウォン</option>
+          <option value="THB">🇹🇭 THB バーツ</option>
+          <option value="SGD">🇸🇬 SGD シンガポールドル</option>
+          <option value="HKD">🇭🇰 HKD 香港ドル</option>
+          <option value="AUD">🇦🇺 AUD オーストラリアドル</option>
+          <option value="CAD">🇨🇦 CAD カナダドル</option>
+          <option value="CHF">🇨🇭 CHF スイスフラン</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="converted" id="convertedBox" style="display:none;">
+      <div>
+        <div class="label">日本円換算</div>
+        <div class="rate" id="rateInfo"></div>
+      </div>
+      <div class="amount" id="convertedAmt">¥0</div>
+    </div>
+
+    <button class="add-btn" id="addBtn"><i class="ti ti-plus" aria-hidden="true" style="margin-right:6px;"></i>経費を追加する</button>
+  </div>
+
+  <div class="summary-grid" id="summaryGrid">
+    <div class="metric"><div class="num" id="totalCount">0</div><div class="lbl">件</div></div>
+    <div class="metric"><div class="num" id="totalJpy">¥0</div><div class="lbl">合計（円）</div></div>
+    <div class="metric"><div class="num" id="topCat">—</div><div class="lbl">最多カテゴリ</div></div>
+  </div>
+
+  <div class="card">
+    <p class="section-title"><i class="ti ti-receipt" aria-hidden="true" style="margin-right:6px;"></i>経費一覧</p>
+    <div class="expense-list" id="expenseList">
+      <div class="empty"><i class="ti ti-inbox" aria-hidden="true" style="font-size:24px; display:block; margin-bottom:8px;"></i>まだ経費がありません</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const RATES = { USD:155.2, EUR:168.4, GBP:197.5, CNY:21.4, KRW:0.113, THB:4.27, SGD:115.3, HKD:19.9, AUD:101.8, CAD:113.6, CHF:175.9 };
+const CAT_ICONS = { transport:'🚌', food:'🍽️', hotel:'🏨', other:'📎' };
+const CAT_LABELS = { transport:'交通', food:'食事', hotel:'宿泊', other:'その他' };
+
+let expenses = [];
+
+const $ = id => document.getElementById(id);
+const amtEl = $('amount'), currEl = $('currency'), convBox = $('convertedBox'), convAmt = $('convertedAmt'), rateInfo = $('rateInfo');
+
+function todayStr() {
+  const d = new Date(); 
+  return d.toISOString().split('T')[0];
+}
+$('date').value = todayStr();
+
+function updateConversion() {
+  const v = parseFloat(amtEl.value);
+  const cur = currEl.value;
+  if (!v || v <= 0) { convBox.style.display = 'none'; return; }
+  const jpy = Math.round(v * RATES[cur]);
+  convBox.style.display = 'flex';
+  convAmt.textContent = '¥' + jpy.toLocaleString('ja-JP');
+  rateInfo.textContent = '1 ' + cur + ' = ¥' + RATES[cur].toFixed(2) + '（参考レート）';
+}
+
+amtEl.addEventListener('input', updateConversion);
+currEl.addEventListener('change', updateConversion);
+
+$('addBtn').addEventListener('click', () => {
+  const desc = $('desc').value.trim();
+  const v = parseFloat(amtEl.value);
+  if (!desc) { $('desc').focus(); return; }
+  if (!v || v <= 0) { amtEl.focus(); return; }
+  const cur = currEl.value;
+  const jpy = Math.round(v * RATES[cur]);
+  expenses.push({ id: Date.now(), desc, cat: $('cat').value, date: $('date').value, amount: v, currency: cur, jpy });
+  $('desc').value = ''; amtEl.value = ''; convBox.style.display = 'none';
+  render();
+});
+
+function render() {
+  const list = $('expenseList');
+  if (!expenses.length) {
+    list.innerHTML = '<div class="empty"><i class="ti ti-inbox" aria-hidden="true" style="font-size:24px; display:block; margin-bottom:8px;"></i>まだ経費がありません</div>';
+    $('totalCount').textContent = '0';
+    $('totalJpy').textContent = '¥0';
+    $('topCat').textContent = '—';
+    return;
+  }
+  const sorted = [...expenses].sort((a,b) => b.date.localeCompare(a.date));
+  list.innerHTML = sorted.map(e => `
+    <div class="expense-item">
+      <div class="expense-icon" style="background: var(--color-background-secondary);">${CAT_ICONS[e.cat]}</div>
+      <div class="expense-info">
+        <div class="name">${e.desc}</div>
+        <div class="meta"><span class="cat-badge cat-${e.cat}">${CAT_LABELS[e.cat]}</span> &nbsp; ${e.date}</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <div class="expense-amounts">
+          <div class="orig">${e.amount.toLocaleString()} ${e.currency}</div>
+          <div class="conv">¥${e.jpy.toLocaleString('ja-JP')}</div>
+        </div>
+        <button class="del-btn" onclick="remove(${e.id})" aria-label="削除"><i class="ti ti-trash" aria-hidden="true"></i></button>
+      </div>
+    </div>
+  `).join('');
+
+  $('totalCount').textContent = expenses.length;
+  const total = expenses.reduce((s, e) => s + e.jpy, 0);
+  $('totalJpy').textContent = '¥' + total.toLocaleString('ja-JP');
+
+  const cats = {};
+  expenses.forEach(e => cats[e.cat] = (cats[e.cat]||0) + 1);
+  const top = Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
+  $('topCat').textContent = CAT_ICONS[top[0]]+' '+CAT_LABELS[top[0]];
+}
+
+window.remove = id => {
+  expenses = expenses.filter(e => e.id !== id);
+  render();
+};
+
+render();
+</script>
